@@ -1,6 +1,10 @@
-<router-outlet />
-<app-dockview-host
-  [components]="components"
-  [options]="{ disableFloatingGroups: false }"
-  (ready)="onReady($event)"
-/>
+<div class="layout">
+  <app-toolbar/>
+  <app-dockview-host
+    [components]="components"
+    [options]="{ disableFloatingGroups: false }"
+    (ready)="onReady($event)"
+  />
+</div>
+
+<ng-template></ng-template>

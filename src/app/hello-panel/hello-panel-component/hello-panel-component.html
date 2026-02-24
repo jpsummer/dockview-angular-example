@@ -1,1 +1,6 @@
-<p>hello-panel-component works!</p>
+<div style="padding: 12px">
+    <h3>Hello panel</h3>
+    <pre>{{ params }}</pre>
+    <p #viewText>{{ this.viewText() }}</p>
+    <button (click)="changeText()">press!</button>
+</div>

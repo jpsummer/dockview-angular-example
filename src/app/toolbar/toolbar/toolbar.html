@@ -1,0 +1,7 @@
+<div class="toolbar">
+    @for (tool of filteredTools; track $index) {
+        <div class="tool-item" [attr.draggable]=true (dragstart)="onDragStart($event, tool.id)">
+            <span>{{ tool.title[0].toUpperCase() }}</span>
+        </div>
+    }
+</div>
