@@ -9,7 +9,9 @@ import {
   ViewChild,
   createComponent,
   Output,
-  EventEmitter
+  EventEmitter,
+  ApplicationRef,
+  NgZone
 } from '@angular/core';
 
 import {
@@ -18,8 +20,10 @@ import {
   DockviewOptions,
   DockviewFrameworkOptions,
 } from 'dockview-core';
+import { ToolRegistry } from '../../services/registry';
 
 type AngularComponentMap = Record<string, Type<any>>;
+const MIME_TOOL = 'application/x-dockview-tool';
 
 @Component({
   selector: 'app-dockview-host',
@@ -28,9 +32,7 @@ type AngularComponentMap = Record<string, Type<any>>;
   styles: [
     `
       :host {
-        display: block;
         width: 100%;
-        height: 100%;
         min-height: 0;
         min-width: 0;
       }
@@ -53,8 +55,69 @@ export class DockviewHostComponent implements AfterViewInit, OnDestroy {
   @Output() ready = new EventEmitter<DockviewApi>();
 
   private api?: DockviewApi;
+  private counter = 0;
 
-  constructor(private envInjector: EnvironmentInjector) {}
+
+  constructor(private envInjector: EnvironmentInjector, private app: ApplicationRef, private zone: NgZone, private registry: ToolRegistry) {
+  }
+
+ private enableExternalToolDrops(api: DockviewApi) {
+  api.onUnhandledDragOverEvent((e: any) => {
+    e.nativeEvent.preventDefault();
+
+    // ✅ THIS is the key: tell Dockview “this is a valid drop target”
+    if (typeof e.accept === 'function') {
+      e.accept();
+    }
+
+    // Don’t call getData() here; many browsers block it on dragover.
+    const dt = e.nativeEvent.dataTransfer as DataTransfer | null;
+    if (dt) dt.dropEffect = 'copy';
+  });
+
+  api.onDidDrop((e: any) => {
+    console.log('on did drop:', e);
+
+    const dt = e.nativeEvent.dataTransfer as DataTransfer | null;
+    if (!dt) return;
+
+    // ✅ read payload ONLY on drop
+    const toolId = dt.getData(MIME_TOOL);
+    if (!toolId) return;
+
+    const def = this.registry.get(toolId);
+    if (!def) return;
+
+    this.zone.run(() => {
+      const id = `${def.id}__${++this.counter}`;
+      const direction = this.toDockviewDirection(e.position);
+
+      api.addPanel({
+        id,
+        title: def.title,
+        component: def.componentKey,
+        params: def.defaultParams ?? {},
+        position: e.group
+          ? { referenceGroup: e.group, direction }
+          : { direction },
+      });
+    });
+  });
+} 
+
+  private toDockviewDirection(pos: any): 'within' | 'below' | 'above' | 'right' | 'left' {
+    // already correct
+    if (pos === 'within' || pos === 'below' || pos === 'above' || pos === 'right' || pos === 'left') {
+      return pos;
+    }
+
+    // common aliases from overlays / other libs / intuition
+    if (pos === 'center') return 'within';
+    if (pos === 'top') return 'above';
+    if (pos === 'bottom') return 'below';
+
+    return 'within';
+  }
 
   ngAfterViewInit(): void {
     if (!this.components) {
@@ -69,7 +132,7 @@ export class DockviewHostComponent implements AfterViewInit, OnDestroy {
         if (!componentType) {
           throw new Error(
             `DockviewHostComponent: No Angular component registered for name "${componentName}". ` +
-              `Registered names: ${Object.keys(this.components).join(', ')}`
+            `Registered names: ${Object.keys(this.components).join(', ')}`
           );
         }
 
@@ -83,6 +146,8 @@ export class DockviewHostComponent implements AfterViewInit, OnDestroy {
         const ref = createComponent(componentType, {
           environmentInjector: this.envInjector,
         });
+
+        this.app.attachView(ref.hostView);
 
         // Attach to DOM
         container.appendChild(ref.location.nativeElement);
@@ -123,7 +188,15 @@ export class DockviewHostComponent implements AfterViewInit, OnDestroy {
       ...(this.options ?? {}),
       ...frameworkOptions,
     });
+    const element = this.host.nativeElement;
+
+    element.addEventListener('dragenter', (e) => e.preventDefault());
+    element.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+
     this.ready.emit(this.api);
+    this.enableExternalToolDrops(this.api);
   }
 
   ngOnDestroy(): void {

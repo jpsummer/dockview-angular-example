@@ -1,14 +1,16 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, signal, viewChild } from '@angular/core';
 
 @Component({
   standalone: true,
-  template: `
-    <div style="padding: 12px">
-      <h3>Hello panel</h3>
-      <pre>{{ params }}</pre>
-    </div>
-  `,
+  templateUrl: './hello-panel-component.html',
 })
 export class HelloPanelComponent {
   @Input() params: any;
+  protected state: boolean = false;
+  protected viewText = signal("hello");
+
+  changeText() {
+    this.state = !this.state;
+    this.state ? this.viewText.set("world") : this.viewText.set("hello");
+  }
 }

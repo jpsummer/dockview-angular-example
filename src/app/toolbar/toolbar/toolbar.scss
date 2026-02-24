@@ -1,0 +1,28 @@
+.toolbar {
+    height: 100dvh;
+    width: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.tool-item {
+    width: 64px;
+    height: 64px;
+    border: 1px solid white;
+    border-radius: 10px;
+    margin: 8px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+}
+.tool-item span {
+    user-select: none;
+}
+
+.tool-item * {
+    pointer-events: none;
+}
